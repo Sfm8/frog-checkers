@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Шашки-Лягушки</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a5276 0%, #2980b9 50%, #3498db 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin: 10px 0;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            text-align: center;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin: 10px 0;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255,255,255,0.15);
+            padding: 8px 12px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-group label {
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        select, button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 15px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        select {
+            background: #fff;
+            color: #2c3e50;
+        }
+
+        button {
+            background: #e74c3c;
+            color: #fff;
+        }
+
+        button:hover {
+            background: #c0392b;
+            transform: scale(1.05);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button.mode-btn {
+            background: #3498db;
+        }
+
+        button.mode-btn:hover {
+            background: #2980b9;
+        }
+
+        .status {
+            color: #fff;
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            font-weight: 600;
+            margin: 10px 0;
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            text-align: center;
+        }
+
+        .board-container {
+            position: relative;
+            width: min(90vw, 90vh, 600px);
+            height: min(90vw, 90vh, 600px);
+            margin: 10px auto;
+        }
+
+        .board {
+            display: grid;
+            width: 100%;
+            height: 100%;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            border: 4px solid #2c3e50;
+        }
+
+        .cell {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .cell.water {
+            background: linear-gradient(135deg, #85c1e9 0%, #5dade2 50%, #3498db 100%);
+            background-size: 200% 200%;
+            animation: waterShimmer 4s ease infinite;
+        }
+
+        .cell.lilypad {
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 50%, #229954 100%);
+            position: relative;
+        }
+
+        .cell.lilypad::before {
+            content: '';
+            position: absolute;
+            width: 80%;
+            height: 80%;
+            background: radial-gradient(ellipse at 30% 30%, #2ecc71, #1e8449);
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            opacity: 0.6;
+        }
+
+        @keyframes waterShimmer {
+            0%, 100% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+        }
+
+        .cell.selected {
+            box-shadow: inset 0 0 0 4px #f1c40f, inset 0 0 20px rgba(241, 196, 15, 0.5);
+            z-index: 2;
+        }
+
+        .cell.valid-move {
+            position: relative;
+        }
+
+        .cell.valid-move::after {
+            content: '';
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            background: rgba(241, 196, 15, 0.7);
+            border-radius: 50%;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        .cell.valid-capture::after {
+            content: '';
+            position: absolute;
+            width: 40%;
+            height: 40%;
+            background: rgba(231, 76, 60, 0.7);
+            border-radius: 50%;
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.2); opacity: 1; }
+        }
+
+        .piece {
+            position: absolute;
+            width: 75%;
+            height: 75%;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            z-index: 3;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .piece img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.3));
+            border-radius: 50%;
+        }
+
+        .piece.light {
+            background: radial-gradient(circle at 30% 30%, #90ee90, #32cd32);
+            border: 3px solid #228b22;
+        }
+
+        .piece.dark {
+            background: radial-gradient(circle at 30% 30%, #2ecc71, #1e8449);
+            border: 3px solid #145a32;
+        }
+
+        /* Корона по центру головы лягушки */
+        .piece.king::after {
+            content: '👑';
+            position: absolute;
+            top: 15%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: clamp(0.8rem, 2.5vw, 1.3rem);
+            text-shadow: 0 0 3px rgba(255,255,255,0.8), 0 0 6px rgba(255,215,0,0.6);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .piece:hover {
+            transform: scale(1.1);
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            animation: fadeIn 0.5s;
+        }
+
+        .game-over-content {
+            background: #fff;
+            padding: 30px 50px;
+            border-radius: 20px;
+            text-align: center;
+            animation: slideUp 0.5s;
+        }
+
+        .game-over-content h2 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @media (max-width: 480px) {
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .control-group {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        .move-animation {
+            animation: jump 0.3s ease;
+        }
+
+        @keyframes jump {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <h1>🐸 Шашки-Лягушки 🐸</h1>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label for="boardSize">Размер поля:</label>
+            <select id="boardSize">
+                <option value="6">6×6</option>
+                <option value="7">7×7</option>
+                <option value="8" selected>8×8</option>
+                <option value="9">9×9</option>
+                <option value="10">10×10</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <button id="modeBtn" class="mode-btn">Режим: С другом</button>
+        </div>
+        <div class="control-group">
+            <button id="newGame">Новая игра</button>
+        </div>
+    </div>
+
+    <div class="status" id="status">Ходят: Светлые лягушки 🐸</div>
+
+    <div class="board-container">
+        <div class="board" id="board"></div>
+    </div>
+
+    <script>
+        class CheckersGame {
+            constructor(boardSize) {
+                this.boardSize = parseInt(boardSize);
+                this.board = [];
+                this.currentPlayer = 'light';
+                this.selectedPiece = null;
+                this.validMoves = [];
+                this.gameOver = false;
+                this.winner = null;
+                this.mustContinueCapture = false;
+                
+                this.lightFrogImg = 'https://image.qwenlm.ai/public_source/e7f35dfa-cef8-44d6-abfa-98a7211fd531/163e5f732-3b86-44b7-9be0-aef3330b0998.png';
+                this.darkFrogImg = 'https://image.qwenlm.ai/public_source/e7f35dfa-cef8-44d6-abfa-98a7211fd531/126d5ad6a-c251-4671-b7de-b01b95b8db03.png';
+                
+                this.initBoard();
+            }
+
+            initBoard() {
+                this.board = [];
+                for (let row = 0; row < this.boardSize; row++) {
+                    this.board[row] = [];
+                    for (let col = 0; col < this.boardSize; col++) {
+                        this.board[row][col] = null;
+                    }
+                }
+
+                const rowsPerSide = Math.max(2, Math.floor(this.boardSize / 2) - 1);
+
+                for (let row = 0; row < rowsPerSide; row++) {
+                    for (let col = 0; col < this.boardSize; col++) {
+                        if ((row + col) % 2 === 1) {
+                            this.board[row][col] = { player: 'dark', isKing: false };
+                        }
+                    }
+                }
+
+                for (let row = this.boardSize - rowsPerSide; row < this.boardSize; row++) {
+                    for (let col = 0; col < this.boardSize; col++) {
+                        if ((row + col) % 2 === 1) {
+                            this.board[row][col] = { player: 'light', isKing: false };
+                        }
+                    }
+                }
+            }
+
+            isValidPosition(row, col) {
+                return row >= 0 && row < this.boardSize && col >= 0 && col < this.boardSize;
+            }
+
+            getSimpleMoves(row, col, piece) {
+                const moves = [];
+                
+                if (piece.isKing) {
+                    const directions = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+                    
+                    for (const [dr, dc] of directions) {
+                        let currentRow = row + dr;
+                        let currentCol = col + dc;
+                        
+                        while (this.isValidPosition(currentRow, currentCol)) {
+                            if (!this.board[currentRow][currentCol]) {
+                                moves.push({ row: currentRow, col: currentCol, capture: null });
+                            } else {
+                                break;
+                            }
+                            currentRow += dr;
+                            currentCol += dc;
+                        }
+                    }
+                } else {
+                    const directions = piece.player === 'light' ? 
+                        [[-1, -1], [-1, 1]] : 
+                        [[1, -1], [1, 1]];
+
+                    for (const [dr, dc] of directions) {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+
+                        if (this.isValidPosition(newRow, newCol) && !this.board[newRow][newCol]) {
+                            moves.push({ row: newRow, col: newCol, capture: null });
+                        }
+                    }
+                }
+
+                return moves;
+            }
+
+            getCaptures(row, col, piece) {
+                const captures = [];
+                
+                if (piece.isKing) {
+                    const directions = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+                    
+                    for (const [dr, dc] of directions) {
+                        let currentRow = row + dr;
+                        let currentCol = col + dc;
+                        let foundEnemy = null;
+                        
+                        while (this.isValidPosition(currentRow, currentCol)) {
+                            const cellPiece = this.board[currentRow][currentCol];
+                            
+                            if (!cellPiece) {
+                                if (foundEnemy) {
+                                    captures.push({ 
+                                        row: currentRow, 
+                                        col: currentCol, 
+                                        capture: { row: foundEnemy.row, col: foundEnemy.col } 
+                                    });
+                                }
+                            } else if (cellPiece.player !== piece.player) {
+                                if (foundEnemy) {
+                                    break;
+                                }
+                                foundEnemy = { row: currentRow, col: currentCol };
+                            } else {
+                                break;
+                            }
+                            
+                            currentRow += dr;
+                            currentCol += dc;
+                        }
+                    }
+                } else {
+                    const directions = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+
+                    for (const [dr, dc] of directions) {
+                        const midRow = row + dr;
+                        const midCol = col + dc;
+                        const newRow = row + 2 * dr;
+                        const newCol = col + 2 * dc;
+
+                        if (this.isValidPosition(newRow, newCol) && 
+                            this.board[midRow][midCol] && 
+                            this.board[midRow][midCol].player !== piece.player &&
+                            !this.board[newRow][newCol]) {
+                            captures.push({ 
+                                row: newRow, 
+                                col: newCol, 
+                                capture: { row: midRow, col: midCol } 
+                            });
+                        }
+                    }
+                }
+
+                return captures;
+            }
+
+            getValidMoves(row, col) {
+                const piece = this.board[row][col];
+                if (!piece) return [];
+
+                const captures = this.getCaptures(row, col, piece);
+                const simpleMoves = this.getSimpleMoves(row, col, piece);
+                
+                return [...captures, ...simpleMoves];
+            }
+
+            getAllValidMoves(player) {
+                const allMoves = [];
+                for (let row = 0; row < this.boardSize; row++) {
+                    for (let col = 0; col < this.boardSize; col++) {
+                        const piece = this.board[row][col];
+                        if (piece && piece.player === player) {
+                            const moves = this.getValidMoves(row, col);
+                            for (const move of moves) {
+                                allMoves.push({
+                                    fromRow: row,
+                                    fromCol: col,
+                                    toRow: move.row,
+                                    toCol: move.col,
+                                    capture: move.capture
+                                });
+                            }
+                        }
+                    }
+                }
+                return allMoves;
+            }
+
+            hasAnyCapture(player) {
+                for (let row = 0; row < this.boardSize; row++) {
+                    for (let col = 0; col < this.boardSize; col++) {
+                        const piece = this.board[row][col];
+                        if (piece && piece.player === player) {
+                            const captures = this.getCaptures(row, col, piece);
+                            if (captures.length > 0) return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            move(fromRow, fromCol, toRow, toCol) {
+                const piece = this.board[fromRow][fromCol];
+                if (!piece) return false;
+
+                const moves = this.getValidMoves(fromRow, fromCol);
+                const move = moves.find(m => m.row === toRow && m.col === toCol);
+
+                if (!move) return false;
+
+                this.board[toRow][toCol] = piece;
+                this.board[fromRow][fromCol] = null;
+
+                if (move.capture) {
+                    this.board[move.capture.row][move.capture.col] = null;
+                }
+
+                if ((piece.player === 'light' && toRow === 0) || 
+                    (piece.player === 'dark' && toRow === this.boardSize - 1)) {
+                    piece.isKing = true;
+                }
+
+                if (move.capture) {
+                    const moreCaptures = this.getCaptures(toRow, toCol, piece);
+                    if (moreCaptures.length > 0) {
+                        this.selectedPiece = { row: toRow, col: toCol };
+                        this.validMoves = moreCaptures;
+                        this.mustContinueCapture = true;
+                        return true;
+                    }
+                }
+
+                this.mustContinueCapture = false;
+                this.currentPlayer = this.currentPlayer === 'light' ? 'dark' : 'light';
+                this.selectedPiece = null;
+                this.validMoves = [];
+
+                this.checkGameOver();
+
+                return true;
+            }
+
+            checkGameOver() {
+                let lightCount = 0;
+                let darkCount = 0;
+                let lightMoves = 0;
+                let darkMoves = 0;
+
+                for (let row = 0; row < this.boardSize; row++) {
+                    for (let col = 0; col < this.boardSize; col++) {
+                        const piece = this.board[row][col];
+                        if (piece) {
+                            if (piece.player === 'light') {
+                                lightCount++;
+                                lightMoves += this.getValidMoves(row, col).length;
+                            } else {
+                                darkCount++;
+                                darkMoves += this.getValidMoves(row, col).length;
+                            }
+                        }
+                    }
+                }
+
+                if (lightCount === 0 || lightMoves === 0) {
+                    this.gameOver = true;
+                    this.winner = 'dark';
+                } else if (darkCount === 0 || darkMoves === 0) {
+                    this.gameOver = true;
+                    this.winner = 'light';
+                }
+            }
+        }
+
+        // AI Bot Logic
+        class CheckersBot {
+            constructor(game) {
+                this.game = game;
+                this.isThinking = false;
+            }
+
+            makeMove() {
+                if (this.game.gameOver || this.game.currentPlayer !== 'dark' || this.isThinking) return;
+                
+                this.isThinking = true;
+                this.executeBotTurn();
+            }
+
+            executeBotTurn() {
+                // Проверяем, есть ли обязательное продолжение взятия
+                if (this.game.mustContinueCapture && this.game.selectedPiece) {
+                    const { row, col } = this.game.selectedPiece;
+                    const moves = this.game.validMoves; // Уже содержат только возможные взятия
+                    
+                    if (moves.length > 0) {
+                        // Выбираем случайное взятие из доступных
+                        const randomMove = moves[Math.floor(Math.random() * moves.length)];
+                        
+                        setTimeout(() => {
+                            this.game.move(row, col, randomMove.row, randomMove.col);
+                            renderBoard();
+                            
+                            if (this.game.gameOver) {
+                                showGameOver();
+                                this.isThinking = false;
+                                return;
+                            }
+                            
+                            // Если есть еще взятия, продолжаем
+                            if (this.game.mustContinueCapture) {
+                                this.executeBotTurn();
+                            } else {
+                                this.isThinking = false;
+                            }
+                        }, 600);
+                        return;
+                    }
+                }
+
+                // Обычный ход - выбираем из всех возможных ходов
+                const allMoves = this.game.getAllValidMoves('dark');
+                if (allMoves.length === 0) {
+                    this.isThinking = false;
+                    return;
+                }
+
+                // Приоритет взятиям
+                const captureMoves = allMoves.filter(m => m.capture);
+                
+                let chosenMove;
+                if (captureMoves.length > 0) {
+                    chosenMove = captureMoves[Math.floor(Math.random() * captureMoves.length)];
+                } else {
+                    chosenMove = allMoves[Math.floor(Math.random() * allMoves.length)];
+                }
+
+                setTimeout(() => {
+                    this.game.move(chosenMove.fromRow, chosenMove.fromCol, chosenMove.toRow, chosenMove.toCol);
+                    renderBoard();
+                    
+                    if (this.game.gameOver) {
+                        showGameOver();
+                        this.isThinking = false;
+                        return;
+                    }
+                    
+                    // Если после хода есть обязательное продолжение взятия
+                    if (this.game.mustContinueCapture) {
+                        this.executeBotTurn();
+                    } else {
+                        this.isThinking = false;
+                    }
+                }, 600);
+            }
+        }
+
+        let game;
+        let bot;
+        let isVsBot = false;
+        const boardEl = document.getElementById('board');
+        const statusEl = document.getElementById('status');
+        const boardSizeSelect = document.getElementById('boardSize');
+        const newGameBtn = document.getElementById('newGame');
+        const modeBtn = document.getElementById('modeBtn');
+
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${game.boardSize}, 1fr)`;
+            boardEl.style.gridTemplateRows = `repeat(${game.boardSize}, 1fr)`;
+
+            for (let row = 0; row < game.boardSize; row++) {
+                for (let col = 0; col < game.boardSize; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    const isDark = (row + col) % 2 === 1;
+                    cell.classList.add(isDark ? 'lilypad' : 'water');
+
+                    if (game.selectedPiece && game.selectedPiece.row === row && game.selectedPiece.col === col) {
+                        cell.classList.add('selected');
+                    }
+
+                    const isValidMove = game.validMoves.some(m => m.row === row && m.col === col);
+                    if (isValidMove) {
+                        const move = game.validMoves.find(m => m.row === row && m.col === col);
+                        cell.classList.add(move.capture ? 'valid-capture' : 'valid-move');
+                    }
+
+                    const piece = game.board[row][col];
+                    if (piece) {
+                        const pieceEl = document.createElement('div');
+                        pieceEl.className = `piece ${piece.player}`;
+                        if (piece.isKing) pieceEl.classList.add('king');
+                        
+                        const img = document.createElement('img');
+                        img.src = piece.player === 'light' ? game.lightFrogImg : game.darkFrogImg;
+                        img.alt = piece.player === 'light' ? 'Светлая лягушка' : 'Тёмная лягушка';
+                        pieceEl.appendChild(img);
+                        
+                        cell.appendChild(pieceEl);
+                    }
+
+                    cell.addEventListener('click', () => handleCellClick(row, col));
+                    cell.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        handleCellClick(row, col);
+                    }, { passive: false });
+
+                    boardEl.appendChild(cell);
+                }
+            }
+
+            updateStatus();
+        }
+
+        function handleCellClick(row, col) {
+            if (game.gameOver) return;
+            
+            // Если сейчас ход бота, блокируем клики
+            if (isVsBot && game.currentPlayer === 'dark') return;
+
+            const piece = game.board[row][col];
+
+            if (game.selectedPiece) {
+                const isValidMove = game.validMoves.some(m => m.row === row && m.col === col);
+                
+                if (isValidMove) {
+                    const success = game.move(game.selectedPiece.row, game.selectedPiece.col, row, col);
+                    if (success) {
+                        renderBoard();
+                        if (game.gameOver) {
+                            showGameOver();
+                            return;
+                        }
+                        
+                        // Если режим с ботом и сейчас ход темных, запускаем бота
+                        if (isVsBot && game.currentPlayer === 'dark') {
+                            setTimeout(() => bot.makeMove(), 300);
+                        }
+                        return;
+                    }
+                }
+
+                if (piece && piece.player === game.currentPlayer && !game.mustContinueCapture) {
+                    game.selectedPiece = { row, col };
+                    game.validMoves = game.getValidMoves(row, col);
+                    renderBoard();
+                    return;
+                }
+
+                game.selectedPiece = null;
+                game.validMoves = [];
+                renderBoard();
+            } else {
+                if (piece && piece.player === game.currentPlayer) {
+                    game.selectedPiece = { row, col };
+                    game.validMoves = game.getValidMoves(row, col);
+                    renderBoard();
+                }
+            }
+        }
+
+        function updateStatus() {
+            if (game.gameOver) {
+                const winnerName = game.winner === 'light' ? 'Светлые лягушки' : 'Тёмные лягушки';
+                statusEl.textContent = `🏆 Победили: ${winnerName}!`;
+            } else {
+                const currentPlayerName = game.currentPlayer === 'light' ? 'Светлые лягушки' : 'Тёмные лягушки';
+                const emoji = game.currentPlayer === 'light' ? '🐸' : '🐸';
+                statusEl.textContent = `Ходят: ${currentPlayerName} ${emoji}`;
+            }
+        }
+
+        function showGameOver() {
+            const overlay = document.createElement('div');
+            overlay.className = 'game-over';
+            
+            const winnerName = game.winner === 'light' ? 'Светлые лягушки' : 'Тёмные лягушки';
+            const winnerEmoji = game.winner === 'light' ? '' : '🟢';
+            
+            overlay.innerHTML = `
+                <div class="game-over-content">
+                    <h2>${winnerEmoji} Победили ${winnerName}! ${winnerEmoji}</h2>
+                    <button onclick="this.parentElement.parentElement.remove(); startNewGame();">Играть снова</button>
+                </div>
+            `;
+            
+            document.body.appendChild(overlay);
+        }
+
+        function startNewGame() {
+            const size = boardSizeSelect.value;
+            game = new CheckersGame(size);
+            bot = new CheckersBot(game);
+            renderBoard();
+        }
+
+        function toggleMode() {
+            isVsBot = !isVsBot;
+            modeBtn.textContent = isVsBot ? 'Режим: С ботом' : 'Режим: С другом';
+            startNewGame();
+        }
+
+        boardSizeSelect.addEventListener('change', startNewGame);
+        newGameBtn.addEventListener('click', startNewGame);
+        modeBtn.addEventListener('click', toggleMode);
+
+        startNewGame();
+    </script>
+</body>
+</html>
